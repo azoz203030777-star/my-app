@@ -122,6 +122,7 @@ fun GhostButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit
 @Composable
 fun SubTopBar(title: String, onBack: () -> Unit) = TopAppBar(
     title = { Text(title) },
-    navigationIcon = { IconButton(onBack) { Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack, "رجوع") } },
-    colors = TopAppBarDefaults.topAppBarColors(containerColor = androidx.compose.ui.graphics.Color.White),
+
+            navigationIcon = { IconButton(onBack) { Text("→", style = MaterialTheme.typography.headlineSmall) } },
+
 )
