@@ -1,4 +1,4 @@
-name: Build APK
+name: Build Release APK
 
 on:
   push:
@@ -26,15 +26,15 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build debug APK
-        run: gradle :app:assembleDebug
+      - name: Build Signed Release APK
+        run: gradle :app:assembleRelease
 
-      - name: Collect APKs
+      - name: Collect Release APK
         run: |
           mkdir -p out
-          cp app/build/outputs/apk/debug/*.apk out/
+          cp app/build/outputs/apk/release/*.apk out/
 
       - uses: actions/upload-artifact@v4
         with:
-          name: vip-accounts-apks
+          name: VIP-Accounts-Release
           path: out/*.apk
