@@ -37,4 +37,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: VIP-Accounts-Release
-          path: out/*.apk
+          path: out/*.apk 
