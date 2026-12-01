@@ -67,7 +67,7 @@ class LedgerRepository(private val db: AppDatabase, private val now: () -> Long 
         return when (val plan = Corrections.planDate(r.occurredAt, latest, now())) {
             is Corrections.DatePlan.Direct -> buildEntry(r).copy(actualOccurredAt = r.actualOccurredAt)
             is Corrections.DatePlan.Adjusted -> {
-                if (!r.confirmBackdate) throw BackdatedException(r.occurredAt, plan.settlementAt)
+                if (!r.confirmBackdate) throw LedgerException("تاريخ العملية أقدم من آخر تصفية")
                 buildEntry(r.copy(
                     occurredAt = plan.effectiveAt,
                     notes = Corrections.adjustedNote(r.notes, fmtDay(plan.actualAt)),
