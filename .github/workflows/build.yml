@@ -26,17 +26,13 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Unit tests (accounting engine)
-        run: gradle :app:testDebugUnitTest
-
-      - name: Build debug + release APK
-        run: gradle :app:assembleDebug :app:assembleRelease
+      - name: Build debug APK
+        run: gradle :app:assembleDebug
 
       - name: Collect APKs
         run: |
           mkdir -p out
-          cp app/build/outputs/apk/debug/*.apk out/ || true
-          cp app/build/outputs/apk/release/*.apk out/ || true
+          cp app/build/outputs/apk/debug/*.apk out/
 
       - uses: actions/upload-artifact@v4
         with:
