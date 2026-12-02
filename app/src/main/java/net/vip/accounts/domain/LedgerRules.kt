@@ -19,6 +19,8 @@ enum class TxType(val code: String) {
     PAYMENT("payment"),             // دفع مبلغ له: نقد خارج
     INCOME("income"),               // إيراد: نقد داخل، والحساب اختياري
     EXPENSE("expense"),             // مصروف: نقد خارج، والحساب اختياري
+    SALE_CASH("sale_cash"),         // بيع كروت نقدًا: نقد داخل، العميل اختياري ولا يتغير رصيده
+    SALE_CREDIT("sale_credit"),     // بيع كروت آجل: يُضاف على رصيد العميل (هو عليه لنا) بلا حركة نقد
     SETTLEMENT("settlement"),       // تسوية: تصفير الرصيد، قيد فقط بلا نقد
     TRANSFER_OUT("transfer_out"),   // تحويل بين حسابين: الطرف المُحوِّل
     TRANSFER_IN("transfer_in"),     // تحويل بين حسابين: الطرف المستلم
@@ -46,9 +48,9 @@ data class Effect(val accountDelta: Long, val cashDelta: Long)
 
 open class LedgerException(message: String) : IllegalArgumentException(message)
 
-/** تاريخ العملية يسبق تسوية الحساب: تحتاج موافقة المستخدم الصريحة قبل تسجيلها كقيد تصحيحي بتاريخ اليوم. */
+/** تاريخ العملية يسبق تصفية الحساب: تحتاج موافقة المستخدم الصريحة قبل تسجيلها كقيد تصحيحي بتاريخ اليوم. */
 class BackdatedException(val requestedAt: Long, val settlementAt: Long) :
-    LedgerException("تاريخ العملية يسبق تسوية الحساب")
+    LedgerException("تاريخ العملية يسبق تصفية الحساب")
 
 object LedgerRules {
 
@@ -74,6 +76,8 @@ object LedgerRules {
             TxType.PAYMENT -> Effect(-amountMinor, -amountMinor)
             TxType.INCOME -> Effect(if (hasAccount) +amountMinor else 0, +amountMinor)
             TxType.EXPENSE -> Effect(if (hasAccount) -amountMinor else 0, -amountMinor)
+            TxType.SALE_CASH -> Effect(0, +amountMinor)
+            TxType.SALE_CREDIT -> Effect(-amountMinor, 0)
             TxType.SETTLEMENT -> {
                 if (balanceBefore == 0L) throw LedgerException("الحساب مسوّى أصلًا، لا يوجد ما يُسوّى")
                 Effect(-balanceBefore, 0)
@@ -152,7 +156,7 @@ object Statement {
 
 /**
  * قواعد القفل والتصحيح (قرار المالك):
- *  - لا يُعدَّل ولا يُحذف في مكانه أي قيد قبل تسوية لاحقة على نفس (الحساب، العملة).
+ *  - لا يُعدَّل ولا يُحذف في مكانه أي قيد قبل تصفية حساب لاحقة على نفس (الحساب، العملة).
  *  - لا تُعدَّل قيود التسوية ولا قيود العكس.
  *  - التصحيح = قيد عكسي يحمل نفس المبلغ بإشارة معاكسة، ثم القيد الصحيح، بنفس معرّف التصحيح.
  *  - القيد الأصلي يبقى كما هو ولا يتغير تاريخه.
@@ -209,7 +213,7 @@ object Corrections {
         else DatePlan.Adjusted(effectiveAt = now, actualAt = requestedAt, settlementAt = latestSettlementAt!!)
 
     fun adjustedNote(existing: String?, actualDateText: String): String {
-        val line = "قيد تصحيحي: تاريخ الحدوث الفعلي $actualDateText (قبل تسوية الحساب)"
+        val line = "قيد تصحيحي: تاريخ الحدوث الفعلي $actualDateText (قبل تصفية الحساب)"
         return if (existing.isNullOrBlank()) line else "$existing\n$line"
     }
 

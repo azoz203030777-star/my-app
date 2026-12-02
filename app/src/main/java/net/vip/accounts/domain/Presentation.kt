@@ -4,13 +4,15 @@ package net.vip.accounts.domain
 object TxLabels {
     fun label(type: TxType, isReversal: Boolean = false): String {
         val base = when (type) {
-            TxType.OWED_TO_HIM -> "له"
-            TxType.OWED_BY_HIM -> "عليه"
-            TxType.RECEIPT -> "استلام مبلغ"
-            TxType.PAYMENT -> "دفع مبلغ"
-            TxType.INCOME -> "إيراد"
-            TxType.EXPENSE -> "مصروف"
-            TxType.SETTLEMENT -> "تسوية"
+            TxType.OWED_TO_HIM -> "نحن علينا له"
+            TxType.OWED_BY_HIM -> "هو عليه لنا"
+            TxType.RECEIPT -> "استلمنا منه"
+            TxType.PAYMENT -> "دفعنا له"
+            TxType.INCOME -> "دخل للصندوق"
+            TxType.EXPENSE -> "خرج من الصندوق"
+            TxType.SALE_CASH -> "بيع كروت نقدًا"
+            TxType.SALE_CREDIT -> "بيع كروت آجل"
+            TxType.SETTLEMENT -> "تصفية الحساب"
             TxType.TRANSFER_OUT, TxType.TRANSFER_IN -> "تحويل"
             TxType.CASH_TRANSFER_OUT, TxType.CASH_TRANSFER_IN -> "تحويل صندوق"
             TxType.CASH_DEPOSIT -> "إيداع في الصندوق"
@@ -22,17 +24,18 @@ object TxLabels {
 
     /** وصف الأثر على رصيد الشخص بعد العملية، للمعاينة قبل الحفظ. */
     fun balanceWords(balance: Long, fmt: (Long) -> String): String = when {
-        balance > 0 -> "له ${fmt(balance)}"
-        balance < 0 -> "عليه ${fmt(-balance)}"
+        balance > 0 -> "نحن علينا له ${fmt(balance)}"
+        balance < 0 -> "هو عليه لنا ${fmt(-balance)}"
         else -> "مسوّى (صفر)"
     }
 
     /** الأنواع المتاحة في شاشة الإضافة الآن؛ التسوية والتحويل لهما شاشاتهما لاحقًا. */
     val addable = listOf(
-        TxType.OWED_TO_HIM, TxType.OWED_BY_HIM, TxType.RECEIPT, TxType.PAYMENT, TxType.INCOME, TxType.EXPENSE,
+        TxType.SALE_CASH, TxType.SALE_CREDIT, TxType.RECEIPT, TxType.PAYMENT, TxType.EXPENSE, TxType.INCOME,
+        TxType.OWED_BY_HIM, TxType.OWED_TO_HIM,
     )
 
-    fun accountRequired(type: TxType) = type != TxType.INCOME && type != TxType.EXPENSE
+    fun accountRequired(type: TxType) = type != TxType.INCOME && type != TxType.EXPENSE && type != TxType.SALE_CASH
 }
 
 enum class AccountSort { NAME, MOST_WE_OWE, MOST_OWED_TO_US, LAST_ACTIVITY, NEWEST }
@@ -65,4 +68,10 @@ object AccountListLogic {
             AccountSort.NEWEST -> filtered.sortedByDescending { it.createdAt }
         }
     }
+}
+
+/** نصوص موحدة بلغة واضحة بلا مصطلحات محاسبية مختصرة. */
+object Words {
+    const val OLD_DEBT_TYPE = "دين قديم"
+    fun side(balance: Long) = if (balance < 0) "هو عليه لنا" else if (balance > 0) "نحن علينا له" else "مسوّى (صفر)"
 }

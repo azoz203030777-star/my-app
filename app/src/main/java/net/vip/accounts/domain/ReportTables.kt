@@ -16,8 +16,8 @@ class Fmt(private val decimals: Map<String, Int>, private val symbols: Map<Strin
 }
 
 enum class ReportKind(val ar: String) {
-    TOTALS("إجمالي المبالغ"), DETAILS("تفاصيل العمليات"), DAILY("التقرير اليومي"), MONTHLY("التقرير الشهري"),
-    ACCOUNTS("تقرير الحسابات"), STATEMENT("كشف حساب"), EXPENSES("المصروفات"), INCOMES("الإيرادات"),
+    TOTALS("إجمالي المبالغ"), SALES("المبيعات"), DETAILS("تفاصيل العمليات"), DAILY("التقرير اليومي"), MONTHLY("التقرير الشهري"),
+    ACCOUNTS("تقرير الحسابات"), STATEMENT("سجل حساب العميل"), EXPENSES("المصروفات"), INCOMES("الإيرادات"),
     CATEGORIES("إجمالي التصنيفات"), CASH("حركة الصندوق"), DISTRIBUTORS("الموزعون"),
 }
 
@@ -51,6 +51,21 @@ object ReportTables {
                     t.map { listOf(it.currency, fmt.money(it.owedToUs, it.currency), fmt.money(it.weOwe, it.currency), fmt.money(it.net, it.currency), "${it.accounts}", "${it.entries}") },
                     emptyList(), listOf(1f, 2f, 2f, 2f, 1f, 1f))
             }
+            ReportKind.SALES -> {
+                val sales = rows.filter { it.type == TxType.SALE_CASH || it.type == TxType.SALE_CREDIT }
+                val bal = all.filter { it.accountId != null }.groupBy { it.accountId to it.currency }.mapValues { (_, g) -> g.sumOf { it.accountDelta } }
+                val groups = sales.groupBy { Triple(it.accountId, it.accountName ?: it.counterparty ?: "بدون اسم", it.currency) }
+                val body = groups.entries.sortedBy { it.key.second }.map { (k, g) ->
+                    val cash = g.filter { it.type == TxType.SALE_CASH }.sumOf(Reports::signed); val cr = g.filter { it.type == TxType.SALE_CREDIT }.sumOf(Reports::signed)
+                    val coll = rows.filter { it.accountId != null && it.accountId == k.first && it.currency == k.third && it.type == TxType.RECEIPT }.sumOf(Reports::signed)
+                    val rem = k.first?.let { maxOf(0L, -(bal[it to k.third] ?: 0L)) } ?: 0L
+                    listOf(k.second, k.third, fmt.money(cash, k.third), fmt.money(cr, k.third), fmt.money(cash + cr, k.third), fmt.money(coll, k.third), fmt.money(rem, k.third))
+                }
+                val tot = Reports.periodSummary(sales)
+                ReportTable(title, sub(f, fmt), listOf("العميل", "العملة", "مبيعات نقدية", "مبيعات آجلة", "إجمالي المبيعات", "استلمنا منه", "المتبقي عليه لنا"), body,
+                    tot.map { "إجمالي المبيعات ${it.currency}" to "نقدي ${fmt.money(it.salesCash, it.currency)} · آجل ${fmt.money(it.salesCredit, it.currency)} · الكل ${fmt.money(it.salesCash + it.salesCredit, it.currency)}" },
+                    listOf(1.8f, 0.8f, 1.5f, 1.5f, 1.6f, 1.5f, 1.6f))
+            }
             ReportKind.DETAILS -> {
                 val after = runningAfter(all)
                 val list = Reports.sort(rows, SortKey.DATE, ascending = true)
@@ -65,7 +80,7 @@ object ReportTables {
                 val body = g.flatMap { (k, ps) -> ps.map { p -> listOf(k, p.currency, fmt.money(p.income, p.currency), fmt.money(p.expense, p.currency),
                     fmt.money(p.receipts, p.currency), fmt.money(p.payments, p.currency), fmt.money(p.netMovement, p.currency), "${p.count}") } }
                 val tot = Reports.periodSummary(rows)
-                ReportTable(title, sub(f, fmt), listOf(if (kind == ReportKind.DAILY) "اليوم" else "الشهر", "العملة", "الإيرادات", "المصروفات", "المستلم", "المدفوع", "صافي الحركة", "العمليات"),
+                ReportTable(title, sub(f, fmt), listOf(if (kind == ReportKind.DAILY) "اليوم" else "الشهر", "العملة", "الإيرادات", "المصروفات", "استلمنا", "دفعنا", "صافي الحركة", "العمليات"),
                     body, tot.map { "الإجمالي ${it.currency}" to "إيراد ${fmt.money(it.income, it.currency)} · مصروف ${fmt.money(it.expense, it.currency)} · صافي ${fmt.money(it.netMovement, it.currency)}" },
                     listOf(1.4f, 0.8f, 1.5f, 1.5f, 1.5f, 1.5f, 1.6f, 0.8f))
             }
@@ -97,7 +112,7 @@ object ReportTables {
                     summ += "$c: إجمالي له" to fmt.money(st.totalCredit, c); summ += "$c: إجمالي عليه" to fmt.money(st.totalDebit, c)
                     summ += "$c: الرصيد النهائي" to fmt.balance(st.closing, c)
                 }
-                ReportTable("كشف حساب ${accountTitle ?: ""}".trim(), sub(f, fmt), listOf("التاريخ", "النوع", "التفاصيل", "له", "عليه", "الرصيد"), body, summ, listOf(1.3f, 1.4f, 2.4f, 1.4f, 1.4f, 1.9f))
+                ReportTable("سجل حساب ${accountTitle ?: ""}".trim(), sub(f, fmt), listOf("التاريخ", "النوع", "التفاصيل", "نحن علينا له", "هو عليه لنا", "الرصيد"), body, summ, listOf(1.3f, 1.4f, 2.4f, 1.4f, 1.4f, 1.9f))
             }
             ReportKind.EXPENSES, ReportKind.INCOMES -> {
                 val t = if (kind == ReportKind.EXPENSES) TxType.EXPENSE else TxType.INCOME
@@ -121,7 +136,7 @@ object ReportTables {
             }
             ReportKind.DISTRIBUTORS -> {
                 val d = Reports.distributors(all.filter { f.currency == null || it.currency == f.currency }, rows, distributorTypes)
-                ReportTable(title, sub(f, fmt), listOf("الموزع", "الهاتف", "العملة", "التسليمات", "المستلم", "المدفوع", "الرصيد"),
+                ReportTable(title, sub(f, fmt), listOf("الموزع", "الهاتف", "العملة", "التسليمات", "استلمنا", "دفعنا", "الرصيد"),
                     d.map { listOf(it.name, it.phone ?: "", it.currency, fmt.money(it.deliveries, it.currency), fmt.money(it.receipts, it.currency), fmt.money(it.payments, it.currency), fmt.balance(it.balance, it.currency)) },
                     emptyList(), listOf(1.8f, 1.3f, 0.8f, 1.5f, 1.5f, 1.5f, 1.9f))
             }

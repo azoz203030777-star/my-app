@@ -63,12 +63,13 @@ object Reports {
     data class Period(
         val currency: String, val income: Long, val expense: Long, val receipts: Long, val payments: Long,
         val netCash: Long, val count: Int,
+        val salesCash: Long = 0, val salesCredit: Long = 0,
     ) { val netMovement get() = income - expense }
 
     fun periodSummary(rows: List<Row>): List<Period> = rows.groupBy { it.currency }.map { (cur, rs) ->
         fun sum(t: TxType) = rs.filter { it.type == t }.sumOf(::signed)
         Period(cur, sum(TxType.INCOME), sum(TxType.EXPENSE), sum(TxType.RECEIPT), sum(TxType.PAYMENT),
-            rs.sumOf { it.cashDelta }, rs.size)
+            rs.sumOf { it.cashDelta }, rs.size, sum(TxType.SALE_CASH), sum(TxType.SALE_CREDIT))
     }.sortedBy { it.currency }
 
     fun grouped(rows: List<Row>, key: (Row) -> String): List<Pair<String, List<Period>>> =
