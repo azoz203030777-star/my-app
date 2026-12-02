@@ -32,7 +32,7 @@ fun sideColor(balance: Long): Color = when (LedgerRules.sideOf(balance)) {
     LedgerRules.Side.SETTLED -> Vip.GreyText
 }
 fun sideArrow(balance: Long) = if (balance < 0) "▲" else if (balance > 0) "▼" else "●"
-fun sideWord(balance: Long) = if (balance < 0) "عليه" else if (balance > 0) "له" else "مسوّى"
+fun sideWord(balance: Long) = if (balance < 0) "هو عليه لنا" else if (balance > 0) "نحن علينا له" else "مسوّى"
 
 @Composable
 fun BalanceLine(balance: Long, c: CurrencyEntity?, big: Boolean = false) {
@@ -67,6 +67,6 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 fun SoftCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Surface(
         modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
-        color = Color.White, border = BorderStroke(1.dp, Vip.GreyLine),
+        color = Color.White, border = BorderStroke(1.dp, Vip.GreyLine), shadowElevation = 3.dp,
     ) { Column(Modifier.padding(16.dp), content = content) }
 }

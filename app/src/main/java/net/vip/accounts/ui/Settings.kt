@@ -30,7 +30,7 @@ import java.util.UUID
 @Composable
 fun MoreScreen(pad: PaddingValues, onOpen: (String) -> Unit) {
     val links = listOf(
-        "cash" to "الصندوق", "incexp" to "الإيرادات والمصروفات", "dist" to "الموزعون والوكلاء",
+        "cash" to "الصندوق", "olddebt" to "الدين القديم", "incexp" to "المصروفات والدخل الآخر", "dist" to "الموزعون والوكلاء",
         "recurring" to "العمليات المتكررة", "backup" to "النسخ الاحتياطي والاستعادة", "security" to "الأمان والقفل",
         "currencies" to "العملات", "categories" to "التصنيفات", "types" to "أنواع الحسابات", "display" to "العرض وحجم الخط", "about" to "عن التطبيق",
     )

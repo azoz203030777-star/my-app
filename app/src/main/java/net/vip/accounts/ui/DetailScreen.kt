@@ -23,6 +23,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import net.vip.accounts.AppContainer
 import net.vip.accounts.data.LedgerEntryEntity
 import net.vip.accounts.domain.Corrections
+import net.vip.accounts.domain.CustomerSummary
 import net.vip.accounts.domain.TxLabels
 import net.vip.accounts.domain.TxType
 
@@ -53,7 +54,7 @@ fun AccountDetailScreen(
             )
         },
         bottomBar = {
-            Button({ onAdd(accountId) }, Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp).height(52.dp)) { Text("+ إضافة عملية") }
+            VipButton("+ إضافة عملية", { onAdd(accountId) }, Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp))
         },
     ) { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
@@ -63,6 +64,15 @@ fun AccountDetailScreen(
                     val nz = balances.filter { it.value != 0L }
                     if (nz.isEmpty()) Text("مسوّى (صفر)", style = MaterialTheme.typography.headlineMedium, color = Vip.GreyText)
                     nz.forEach { (code, b) -> BalanceLine(b, curMap[code], big = true) }
+                    lines.groupBy { it.entry.currencyCode }.forEach { (code, ls) ->
+                        val cs = CustomerSummary.of(ls.map { TxType.fromCode(it.entry.type) to it.entry.accountDelta })
+                        if (cs.taken != 0L || cs.paid != 0L) {
+                            HorizontalDivider(Modifier.padding(vertical = 8.dp), color = Vip.GreyLine)
+                            Text("إجمالي ما أخذه: " + money(cs.taken, curMap[code]))
+                            Text("إجمالي ما سدّده: " + money(cs.paid, curMap[code]))
+                            Text("المتبقي عليه لنا: " + money(cs.remaining, curMap[code]), fontWeight = FontWeight.Bold)
+                        }
+                    }
                     account?.phone?.let { ph ->
                         Spacer(Modifier.height(12.dp))
                         OutlinedButton({ ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$ph"))) },
@@ -70,10 +80,10 @@ fun AccountDetailScreen(
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GhostButton("تسوية", Modifier.weight(1f)) { dlg = "settle" }
+                    GhostButton("تصفية", Modifier.weight(1f)) { dlg = "settle" }
                     GhostButton("تحويل", Modifier.weight(1f)) { dlg = "transfer" }
                     GhostButton("تعديل", Modifier.weight(1f)) { dlg = "edit" }
-                    GhostButton("كشف", Modifier.weight(1f)) { onStatement(accountId) }
+                    GhostButton("السجل", Modifier.weight(1f)) { onStatement(accountId) }
                 }
                 SectionTitle("سجل العمليات (${lines.size})")
                 if (lines.isNotEmpty()) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,

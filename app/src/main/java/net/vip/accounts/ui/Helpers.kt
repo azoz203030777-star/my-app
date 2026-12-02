@@ -111,7 +111,7 @@ fun pickedToLocalDayStart(utcMidnight: Long): Long {
 
 @Composable
 fun PrimaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) =
-    Button(onClick, modifier.fillMaxWidth().height(52.dp), enabled = enabled, shape = RoundedCornerShape(14.dp)) { Text(text, style = MaterialTheme.typography.titleMedium) }
+    VipButton(text, onClick, modifier.fillMaxWidth(), enabled)
 
 @Composable
 fun GhostButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) =
@@ -122,7 +122,6 @@ fun GhostButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit
 @Composable
 fun SubTopBar(title: String, onBack: () -> Unit) = TopAppBar(
     title = { Text(title) },
-
-            navigationIcon = { IconButton(onBack) { Text("→", style = MaterialTheme.typography.headlineSmall) } },
-
+    navigationIcon = { IconButton(onBack) { Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack, "رجوع") } },
+    colors = TopAppBarDefaults.topAppBarColors(containerColor = androidx.compose.ui.graphics.Color.White),
 )

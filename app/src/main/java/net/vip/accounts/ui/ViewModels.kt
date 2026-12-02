@@ -198,7 +198,7 @@ class AddVM(
     var categories by mutableStateOf<List<CategoryEntity>>(emptyList()); private set
     var balanceNow by mutableStateOf<Long?>(null); private set
     var error by mutableStateOf<String?>(null); private set
-    /** عملية تسبق تسوية الحساب: تنتظر موافقة المستخدم (التاريخ المطلوب، تاريخ التسوية). */
+    /** عملية تسبق تصفية الحساب: تنتظر موافقة المستخدم (التاريخ المطلوب، تاريخ التسوية). */
     var backdate by mutableStateOf<BackdatedException?>(null); private set
     fun dismissBackdate() { backdate = null }
     var saving by mutableStateOf(false); private set

@@ -22,7 +22,7 @@ import net.vip.accounts.AppContainer
 import net.vip.accounts.domain.AccountSort
 
 private val sortLabels = listOf(
-    AccountSort.NAME to "الاسم", AccountSort.MOST_WE_OWE to "الأكثر له", AccountSort.MOST_OWED_TO_US to "الأكثر عليه",
+    AccountSort.NAME to "الاسم", AccountSort.MOST_WE_OWE to "الأكثر علينا له", AccountSort.MOST_OWED_TO_US to "الأكثر عليه لنا",
     AccountSort.LAST_ACTIVITY to "آخر نشاط", AccountSort.NEWEST to "الأحدث",
 )
 
@@ -88,7 +88,7 @@ fun AddAccountDialog(c: AppContainer, onDismiss: () -> Unit, onCreated: (Long) -
     var name by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
     var opening by remember { mutableStateOf("") }
-    var sign by remember { mutableIntStateOf(-1) } // الافتراضي: عليه (مدين لنا)
+    var sign by remember { mutableIntStateOf(-1) } // الافتراضي: هو عليه لنا
     var cur by remember { mutableStateOf<String?>(null) }
     var typeId by remember { mutableStateOf<Long?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -112,8 +112,8 @@ fun AddAccountDialog(c: AppContainer, onDismiss: () -> Unit, onCreated: (Long) -
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 if (opening.isNotBlank()) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(sign == -1, { sign = -1 }, { Text("عليه (مدين لنا)") })
-                        FilterChip(sign == 1, { sign = 1 }, { Text("له (نحن مدينون)") })
+                        FilterChip(sign == -1, { sign = -1 }, { Text("هو عليه لنا") })
+                        FilterChip(sign == 1, { sign = 1 }, { Text("نحن علينا له") })
                     }
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         currencies.forEach { cu -> FilterChip(cur == cu.code, { cur = cu.code }, { Text(cu.name) }) }

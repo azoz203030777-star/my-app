@@ -13,6 +13,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -55,13 +57,15 @@ fun LockScreen(prefs: Prefs, onUnlocked: () -> Unit) = VipTheme {
         }
         Text(msg ?: " ", color = Vip.Negative, modifier = Modifier.padding(top = 8.dp))
         Spacer(Modifier.height(16.dp))
-        val keys = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "✓")
-        keys.chunked(3).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(vertical = 6.dp)) {
-                row.forEach { k ->
-                    Box(Modifier.size(72.dp).background(if (k == "✓") Vip.Red else Vip.Grey, CircleShape).clickable {
-                        when (k) { "⌫" -> pin = pin.dropLast(1); "✓" -> if (pin.length >= 4) submit(); else -> press(k) }
-                    }, contentAlignment = Alignment.Center) { Text(k, style = MaterialTheme.typography.titleLarge, color = if (k == "✓") Color.White else Vip.Black) }
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            val keys = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "✓")
+            keys.chunked(3).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(vertical = 6.dp)) {
+                    row.forEach { k ->
+                        Box(Modifier.size(72.dp).background(if (k == "✓") Vip.Red else Vip.Grey, CircleShape).clickable {
+                            when (k) { "⌫" -> pin = pin.dropLast(1); "✓" -> if (pin.length >= 4) submit(); else -> press(k) }
+                        }, contentAlignment = Alignment.Center) { Text(k, style = MaterialTheme.typography.titleLarge, color = if (k == "✓") Color.White else Vip.Black) }
+                    }
                 }
             }
         }

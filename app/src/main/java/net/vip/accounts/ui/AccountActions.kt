@@ -24,19 +24,19 @@ fun SettleDialog(c: AppContainer, account: AccountEntity, balances: Map<String, 
     val uuid = remember(cur) { UUID.randomUUID().toString() }
     var err by remember { mutableStateOf<String?>(null) }
     val cu = currencies.firstOrNull { it.code == cur }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("تسوية حساب ${account.name}") }, text = {
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("تصفية حساب ${account.name}") }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (open.isEmpty()) Text("الحساب مسوّى أصلًا، لا يوجد ما يُسوّى.") else {
+            if (open.isEmpty()) Text("الحساب مصفّى أصلًا، لا يوجد ما يُصفّى.") else {
                 CurrencyChips(currencies.filter { it.code in open.keys }, cur) { cur = it }
                 cur?.let { Text("الرصيد الحالي: " + sideWord(open[it]!!) + " " + money(kotlin.math.abs(open[it]!!), cu), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
-                Text("التسوية قيد محاسبي يصفّر الرصيد فقط ولا يحرّك الصندوق. إن دُفع أو استُلم مبلغ فعلي فسجّله كدفع/استلام أولًا.", color = Vip.GreyText, style = MaterialTheme.typography.labelMedium)
+                Text("تصفية الحساب تصفّر الرصيد في السجل فقط ولا تحرّك الصندوق. إن دُفع أو استُلم مبلغ فعلي فسجّله أولًا كـ«دفعنا له» أو «استلمنا منه».", color = Vip.GreyText, style = MaterialTheme.typography.labelMedium)
             }
             err?.let { Text(it, color = Vip.Negative) }
         }
     }, confirmButton = {
         if (open.isNotEmpty()) Button({
-            scope.launch { try { c.ready.join(); c.repo.settle(uuid, account.id, cur!!, System.currentTimeMillis()); toast(ctx, "تمت التسوية"); onDismiss() } catch (e: LedgerException) { err = e.message } catch (e: Exception) { err = "تعذرت التسوية" } }
-        }) { Text("تسوية") }
+            scope.launch { try { c.ready.join(); c.repo.settle(uuid, account.id, cur!!, System.currentTimeMillis()); toast(ctx, "تمت تصفية الحساب"); onDismiss() } catch (e: LedgerException) { err = e.message } catch (e: Exception) { err = "تعذرت التسوية" } }
+        }) { Text("تصفية الحساب") }
     }, dismissButton = { TextButton(onDismiss) { Text("إلغاء", color = Vip.Black) } })
 }
 

@@ -22,7 +22,15 @@ import kotlinx.coroutines.launch
 import net.vip.accounts.AppContainer
 import net.vip.accounts.R
 import net.vip.accounts.data.RecentRow
-import net.vip.accounts.domain.CurrencySummary
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.graphics.Brush
+import net.vip.accounts.domain.*
 import net.vip.accounts.domain.TxLabels
 import net.vip.accounts.domain.TxType
 
@@ -30,75 +38,113 @@ import net.vip.accounts.domain.TxType
 fun HomeScreen(
     c: AppContainer, padding: PaddingValues,
     onAdd: (TxType) -> Unit, onOpenAccount: (Long) -> Unit, onAccounts: () -> Unit,
+    onReport: (ReportKind) -> Unit = {}, onCash: () -> Unit = {}, onOldDebt: () -> Unit = {},
 ) {
-    val vm: HomeVM = viewModel(factory = vmFactory { HomeVM(c) })
-    val s by vm.state.collectAsStateWithLifecycle()
+    val (rows, currencies, _) = rememberLedger(c)
+    val curMap = currencies.associateBy { it.code }
     var showAddAccount by remember { mutableStateOf(false) }
+    var preset by remember { mutableStateOf(Preset.TODAY) }
+    var from by remember { mutableStateOf<Long?>(null) }
+    var to by remember { mutableStateOf<Long?>(null) }
+    var pick by remember { mutableStateOf<String?>(null) }
+    val now = System.currentTimeMillis()
+    val (pf, pt) = if (preset == Preset.CUSTOM) from to to else Periods.range(preset, now)
+    val period = remember(rows, pf, pt) { Reports.filter(rows, Filter(from = pf, to = pt)) }
+    val codes = remember(rows, currencies) { currencies.map { it.code }.filter { code -> rows.any { it.currency == code } } }
+    val stats = remember(rows, period, codes) { Dashboard.build(rows, period, codes) }
+    val recent = remember(rows) { rows.sortedWith(compareByDescending<Row> { it.at }.thenByDescending { it.id }).take(8) }
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
 
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.White, Vip.Grey)))) {
     LazyColumn(
         Modifier.fillMaxSize(), contentPadding = PaddingValues(
             start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = padding.calculateBottomPadding() + 96.dp),
     ) {
+        item { Image(painterResource(R.drawable.vip_logo), null, Modifier.fillMaxWidth().height(84.dp), contentScale = ContentScale.Fit) }
         item {
-            Image(painterResource(R.drawable.vip_logo), null, Modifier.fillMaxWidth().height(96.dp), contentScale = ContentScale.Fit)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(Preset.TODAY, Preset.WEEK, Preset.MONTH, Preset.CUSTOM, Preset.ALL).forEach { p ->
+                    FilterChip(preset == p, { preset = p; if (p == Preset.CUSTOM) pick = "from" }, { Text(if (p == Preset.CUSTOM && from != null) fmtDate(from!!) + " ← " + (to?.let(::fmtDate) ?: "...") else p.ar) })
+                }
+            }
         }
-        if (s.loaded && s.summaries.isEmpty()) {
-            item { EmptyState("لا توجد حسابات أو عمليات حتى الآن.\nاضغط «إضافة حساب» ثم سجّل أول عملية.") }
+        if (rows.isEmpty()) item { EmptyState("لا توجد عمليات حتى الآن.\nاضغط «بيع كروت نقدًا» أو «بيع كروت آجل» لتسجيل أول عملية.") }
+        items(stats, key = { it.currency }) { st ->
+            AnimatedVisibility(shown, enter = fadeIn(tween(350)) + slideInVertically(tween(350)) { it / 8 }) { Dashboard8(st, curMap[st.currency], onReport, onCash, onOldDebt) }
         }
-        items(s.summaries, key = { it.currencyCode }) { sm -> CurrencyCard(sm, s.currencies[sm.currencyCode], s.todayIncome[sm.currencyCode], s.todayExpense[sm.currencyCode]) }
+        if (stats.isNotEmpty()) item {
+            Text("لا نعرض صافي ربح لأن تكلفة شراء الكروت غير مسجلة في التطبيق.", color = Vip.GreyText, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 8.dp))
+        }
 
         item { SectionTitle("إجراءات سريعة") }
         item {
-            val actions = listOf(
-                "استلام مبلغ" to { onAdd(TxType.RECEIPT) }, "دفع مبلغ" to { onAdd(TxType.PAYMENT) },
-                "تسجيل إيراد" to { onAdd(TxType.INCOME) }, "تسجيل مصروف" to { onAdd(TxType.EXPENSE) },
-                "إضافة حساب" to { showAddAccount = true }, "الحسابات (${s.accountCount})" to onAccounts,
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                actions.chunked(2).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        row.forEachIndexed { i, (label, act) ->
-                            val primary = label == "استلام مبلغ" || label == "دفع مبلغ"
-                            if (primary) Button(act, Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(12.dp)) { Text(label) }
-                            else OutlinedButton(act, Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Vip.Black)) { Text(label) }
-                        }
-                    }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    VipButton("بيع كروت نقدًا", { onAdd(TxType.SALE_CASH) }, Modifier.weight(1f))
+                    VipButton("بيع كروت آجل", { onAdd(TxType.SALE_CREDIT) }, Modifier.weight(1f), dark = true)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    VipButton("استلمنا منه", { onAdd(TxType.RECEIPT) }, Modifier.weight(1f), dark = true, glow = false)
+                    VipButton("خرج من الصندوق", { onAdd(TxType.EXPENSE) }, Modifier.weight(1f), dark = true, glow = false)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GhostButton("دفعنا له", Modifier.weight(1f)) { onAdd(TxType.PAYMENT) }
+                    GhostButton("إضافة عميل", Modifier.weight(1f)) { showAddAccount = true }
+                    GhostButton("العملاء", Modifier.weight(1f), onAccounts)
                 }
             }
         }
 
         item { SectionTitle("آخر العمليات") }
-        if (s.recent.isEmpty()) item { EmptyState("لا توجد عمليات حتى الآن") }
-        items(s.recent, key = { it.id }) { r ->
-            RecentItem(r, s.currencies[r.currencyCode], onClick = { r.accountId?.let(onOpenAccount) })
+        if (recent.isEmpty()) item { EmptyState("لا توجد عمليات حتى الآن") }
+        items(recent, key = { it.id }) { r ->
+            RowItem(r, curMap[r.currency]) { r.accountId?.let(onOpenAccount) }
             HorizontalDivider(color = Vip.GreyLine)
         }
     }
-
+    }
+    pick?.let { which ->
+        DatePickDialog(now, { pick = null }) { u ->
+            val d = pickedToLocalDayStart(u)
+            if (which == "from") { from = d; to = Periods.dayEnd(d); pick = "to" } else { to = Periods.dayEnd(d); pick = null }
+        }
+    }
     if (showAddAccount) AddAccountDialog(c, onDismiss = { showAddAccount = false }, onCreated = { showAddAccount = false; onOpenAccount(it) })
 }
 
 @Composable
-private fun CurrencyCard(sm: CurrencySummary, cur: net.vip.accounts.data.CurrencyEntity?, inc: Long?, exp: Long?) {
-    Spacer(Modifier.height(12.dp))
-    SoftCard {
-        Text(cur?.name ?: sm.currencyCode, style = MaterialTheme.typography.titleMedium, color = Vip.GreyText)
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Stat("الصندوق", money(sm.cash, cur), Vip.Black)
-            Stat("لنا ▲", money(sm.owedToUs, cur), Vip.Positive)
-            Stat("علينا ▼", money(sm.weOwe, cur), Vip.Negative)
+private fun Dashboard8(st: DashboardStats, cur: net.vip.accounts.data.CurrencyEntity?, onReport: (ReportKind) -> Unit, onCash: () -> Unit, onOldDebt: () -> Unit) {
+    Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(cur?.name ?: st.currency, color = Vip.GreyText, style = MaterialTheme.typography.titleMedium)
+        Metric("📈", "إجمالي المبيعات", money(st.salesTotal, cur), Vip.Black, big = true, glow = true) { onReport(ReportKind.SALES) }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Metric("💵", "المبيعات النقدية", money(st.salesCash, cur), Vip.Black, Modifier.weight(1f)) { onReport(ReportKind.SALES) }
+            Metric("🧾", "المبيعات الآجلة", money(st.salesCredit, cur), Vip.Black, Modifier.weight(1f)) { onReport(ReportKind.SALES) }
         }
-        HorizontalDivider(Modifier.padding(vertical = 12.dp), color = Vip.GreyLine)
-        Text("إجمالي الأموال (الصندوق + لنا − علينا)", color = Vip.GreyText, style = MaterialTheme.typography.labelMedium)
-        Text(money(sm.totalMoney, cur), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
-            color = if (sm.totalMoney >= 0) Vip.Black else Vip.Negative)
-        Text("${sm.accountsOwingUs} حساب مدين لنا · ${sm.accountsWeOwe} حساب نحن مدينون له",
-            color = Vip.GreyText, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp))
-        if ((inc ?: 0) != 0L || (exp ?: 0) != 0L)
-            Text("اليوم: إيرادات ${money(inc ?: 0, cur)} · مصروفات ${money(exp ?: 0, cur)}",
-                color = Vip.GreyText, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 2.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Metric("✅", "المحصّل (استلمنا منهم)", money(st.collected, cur), Vip.Positive, Modifier.weight(1f)) { onReport(ReportKind.DETAILS) }
+            Metric("⏳", "المتبقي على العملاء", money(st.remainingOnCustomers, cur), Vip.Positive, Modifier.weight(1f)) { onReport(ReportKind.ACCOUNTS) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Metric("📤", "إجمالي المصروفات", money(st.expenses, cur), Vip.Negative, Modifier.weight(1f)) { onReport(ReportKind.EXPENSES) }
+            Metric("🏦", "الدين القديم المتبقي علينا", money(st.oldDebtRemaining, cur), Vip.Negative, Modifier.weight(1f), onClick = onOldDebt)
+        }
+        Metric("🗄️", "رصيد الصندوق", money(st.cash, cur), if (st.cash < 0) Vip.Negative else Vip.Black, big = true, glow = true, onClick = onCash)
+    }
+}
+
+@Composable
+private fun Metric(glyph: String, label: String, value: String, color: Color, modifier: Modifier = Modifier, big: Boolean = false, glow: Boolean = false, onClick: () -> Unit) {
+    RaisedCard(modifier.fillMaxWidth(), onClick = onClick) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon3D(glyph, sizeDp = if (big) 52.dp else 40.dp, glow = glow)
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(label, color = Vip.GreyText, style = MaterialTheme.typography.labelMedium)
+                Text(value, color = color, fontWeight = FontWeight.Bold, style = if (big) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleMedium)
+            }
+        }
     }
 }
 

@@ -30,12 +30,14 @@ import java.util.Calendar
 import java.util.TimeZone
 
 private fun hint(t: TxType) = when (t) {
-    TxType.OWED_TO_HIM -> "تسجيل مبلغ نحن مدينون به له. لا يتحرك الصندوق."
-    TxType.OWED_BY_HIM -> "تسجيل مبلغ هو مدين به لنا. لا يتحرك الصندوق."
-    TxType.RECEIPT -> "استلمنا مبلغًا منه. يدخل إلى الصندوق ويتغير رصيده."
-    TxType.PAYMENT -> "دفعنا مبلغًا له. يخرج من الصندوق ويتغير رصيده."
-    TxType.INCOME -> "إيراد يدخل الصندوق. الحساب اختياري، وإن اخترته يتأثر رصيده."
-    TxType.EXPENSE -> "مصروف يخرج من الصندوق. الحساب اختياري، وإن اخترته يتأثر رصيده."
+    TxType.SALE_CASH -> "بيع كروت نقدًا: يدخل المبلغ الصندوق ويُحسب ضمن المبيعات. اسم العميل اختياري ولا يتغير رصيده."
+    TxType.SALE_CREDIT -> "بيع كروت آجل: يُضاف المبلغ على ما هو عليه لنا ويُحسب ضمن المبيعات. لا يتحرك الصندوق."
+    TxType.OWED_TO_HIM -> "مبلغ نحن علينا له. لا يتحرك الصندوق ولا يُحسب مبيعات."
+    TxType.OWED_BY_HIM -> "مبلغ هو عليه لنا (غير مبيعات كروت). لا يتحرك الصندوق."
+    TxType.RECEIPT -> "استلمنا منه مبلغًا: يدخل الصندوق وينقص ما هو عليه لنا. لا يُحسب مبيعات جديدة."
+    TxType.PAYMENT -> "دفعنا له مبلغًا: يخرج من الصندوق وينقص ما علينا له (يصلح لسداد الدين القديم). لا يُحسب مصروفًا."
+    TxType.INCOME -> "دخل للصندوق (غير مبيعات). الحساب اختياري."
+    TxType.EXPENSE -> "خرج من الصندوق كمصروف تشغيلي. اختر التصنيف. الحساب اختياري."
     else -> ""
 }
 
@@ -72,9 +74,7 @@ fun AddScreen(c: AppContainer, type: TxType, accountId: Long?, editId: Long?, co
         bottomBar = {
             Column(Modifier.navigationBarsPadding().imePadding().padding(16.dp)) {
                 vm.error?.let { Text(it, color = Vip.Negative, modifier = Modifier.padding(bottom = 8.dp)) }
-                Button({ vm.save() }, Modifier.fillMaxWidth().height(56.dp), enabled = !vm.saving && vm.loaded, shape = RoundedCornerShape(14.dp)) {
-                    Text(if (vm.mode == "correct") "حفظ التصحيح" else "حفظ", style = MaterialTheme.typography.titleMedium)
-                }
+                VipButton(if (vm.mode == "correct") "حفظ التصحيح" else "حفظ", { vm.save() }, Modifier.fillMaxWidth(), enabled = !vm.saving && vm.loaded)
             }
         },
     ) { pad ->
@@ -159,10 +159,10 @@ fun AddScreen(c: AppContainer, type: TxType, accountId: Long?, editId: Long?, co
     vm.backdate?.let { b ->
         AlertDialog(
             onDismissRequest = { vm.dismissBackdate() },
-            title = { Text("التاريخ يسبق تسوية الحساب") },
+            title = { Text("التاريخ يسبق تصفية الحساب") },
             text = {
                 Text("هذا الحساب سُوّي بتاريخ ${fmtDate(b.settlementAt)}، والعملية التي اخترتَ لها تاريخ ${fmtDate(b.requestedAt)} " +
-                    "تسبق التسوية، فلا يمكن إدخالها بتاريخها القديم دون إفساد التسوية.\n\n" +
+                    "تسبق تصفية الحساب، فلا يمكن إدخالها بتاريخها القديم دون إفساد التصفية.\n\n" +
                     "إن تابعت: تُسجَّل كقيد تصحيحي بتاريخ اليوم، ويُكتب تاريخ حدوثها الفعلي (${fmtDate(b.requestedAt)}) في الملاحظات، " +
                     "ويُحفظ ذلك في سجل التدقيق.")
             },

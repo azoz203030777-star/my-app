@@ -1,5 +1,7 @@
 package net.vip.accounts.ui
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -20,8 +22,8 @@ import net.vip.accounts.domain.TxType
 
 private data class Tab(val route: String, val label: String, val glyph: String)
 private val tabs = listOf(
-    Tab("home", "الرئيسية", "⌂"), Tab("accounts", "الحسابات", "☰"), Tab("entries", "العمليات", "⇅"),
-    Tab("reports?kind={kind}&account={account}", "التقارير", "▤"), Tab("more", "المزيد", "⋯"),
+    Tab("home", "الرئيسية", "🏠"), Tab("accounts", "العملاء", "👥"), Tab("entries", "العمليات", "🔁"),
+    Tab("reports?kind={kind}&account={account}", "التقارير", "📊"), Tab("more", "المزيد", "⚙️"),
 )
 private val tabRoutes = setOf("home", "accounts", "entries", "reports?kind={kind}&account={account}", "more")
 
@@ -38,7 +40,7 @@ private fun Body(c: AppContainer) {
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
     val showBars = route in tabRoutes
 
-    fun add(type: TxType = TxType.RECEIPT, account: Long? = null) = nav.navigate("add?type=${type.code}&account=${account ?: -1}&edit=-1&correct=-1")
+    fun add(type: TxType = TxType.SALE_CASH, account: Long? = null) = nav.navigate("add?type=${type.code}&account=${account ?: -1}&edit=-1&correct=-1")
     fun edit(id: Long) = nav.navigate("add?type=receipt&account=-1&edit=$id&correct=-1")
     fun correct(id: Long) = nav.navigate("add?type=receipt&account=-1&edit=-1&correct=$id")
     fun reports(kind: ReportKind, account: Long? = null) = nav.navigate("reports?kind=${kind.name}&account=${account ?: -1}") { popUpTo("home"); launchSingleTop = true }
@@ -63,12 +65,15 @@ private fun Body(c: AppContainer) {
             }
         },
         floatingActionButton = {
-            if (showBars) FloatingActionButton({ add() }, containerColor = Vip.Red, contentColor = androidx.compose.ui.graphics.Color.White) { Text("+", style = MaterialTheme.typography.headlineMedium) }
+            if (showBars) FloatingActionButton({ add(TxType.SALE_CASH) }, containerColor = Vip.Red, contentColor = androidx.compose.ui.graphics.Color.White) { Text("+", style = MaterialTheme.typography.headlineMedium) }
         },
     ) { pad ->
-        NavHost(nav, startDestination = "home") {
+        NavHost(nav, startDestination = "home",
+            enterTransition = { fadeIn(tween(220)) + slideInHorizontally(tween(220)) { -it / 10 } }, exitTransition = { fadeOut(tween(120)) },
+            popEnterTransition = { fadeIn(tween(220)) }, popExitTransition = { fadeOut(tween(120)) + slideOutHorizontally(tween(160)) { -it / 10 } }) {
             composable("home") {
-                HomeScreen(c, pad, onAdd = { add(it) }, onOpenAccount = { nav.navigate("account/$it") }, onAccounts = { nav.navigate("accounts") })
+                HomeScreen(c, pad, onAdd = { add(it) }, onOpenAccount = { nav.navigate("account/$it") }, onAccounts = { nav.navigate("accounts") },
+                    onReport = { k -> reports(k) }, onCash = { nav.navigate("cash") }, onOldDebt = { nav.navigate("olddebt") })
             }
             composable("accounts") { AccountsScreen(c, pad, onOpen = { nav.navigate("account/$it") }) }
             composable("entries") { EntriesScreen(c, pad, ::edit, ::correct) }
@@ -81,10 +86,13 @@ private fun Body(c: AppContainer) {
             composable("more") { MoreScreen(pad) { k ->
                 when (k) {
                     "cash" -> nav.navigate("cash"); "incexp" -> nav.navigate("incexp")
-                    "dist" -> reports(ReportKind.DISTRIBUTORS)
+                    "dist" -> reports(ReportKind.DISTRIBUTORS); "olddebt" -> nav.navigate("olddebt")
                     else -> nav.navigate("settings/$k")
                 }
             } }
+            composable("olddebt") {
+                OldDebtScreen(c, { nav.popBackStack() }, { nav.navigate("account/$it") }, { add(TxType.PAYMENT, it) }, { add(TxType.OWED_TO_HIM, it) })
+            }
             composable("cash") { CashScreen(c, { nav.popBackStack() }, ::edit, ::correct) }
             composable("incexp") { IncomeExpenseScreen(c, { nav.popBackStack() }, { add(it) }, ::edit, ::correct) }
             composable("settings/{section}", listOf(navArgument("section") { type = NavType.StringType })) {

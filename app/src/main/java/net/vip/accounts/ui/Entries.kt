@@ -78,7 +78,7 @@ fun EntrySheet(ops: EntryOps, e: LedgerEntryEntity, cu: CurrencyEntity?, onClose
             val l = lock
             if (l == null) CircularProgressIndicator(color = Vip.Red) else {
                 if (l == Corrections.Lock.SETTLED_AFTER)
-                    Text("هذه العملية قبل تسوية لاحقة، لذلك لا تُعدَّل في مكانها. استخدم «عكس وتصحيح» لتسجيل قيد عكسي ثم القيد الصحيح.", color = Vip.Warning)
+                    Text("هذه العملية قبل تصفية حساب لاحقة، لذلك لا تُعدَّل في مكانها. استخدم «عكس وتصحيح» لتسجيل قيد عكسي ثم القيد الصحيح.", color = Vip.Warning)
                 if (Corrections.canEditInPlace(l) && formType) GhostButton("تعديل", Modifier.fillMaxWidth(), onEdit)
                 if (Corrections.canReverse(l) && formType && l != Corrections.Lock.IS_TRANSFER && l != Corrections.Lock.IS_SETTLEMENT)
                     Button(onCorrect, Modifier.fillMaxWidth()) { Text("عكس وتصحيح") }
@@ -116,8 +116,8 @@ fun EntriesScreen(c: AppContainer, padding: PaddingValues, onEdit: (Long) -> Uni
     var cur by remember { mutableStateOf<String?>(null) }
     var kind by remember { mutableStateOf<Set<TxType>>(emptySet()) }
     var open by remember { mutableStateOf<Long?>(null) }
-    val kinds = listOf("الكل" to emptySet<TxType>(), "له/عليه" to setOf(TxType.OWED_TO_HIM, TxType.OWED_BY_HIM), "استلام/دفع" to setOf(TxType.RECEIPT, TxType.PAYMENT),
-        "إيراد/مصروف" to setOf(TxType.INCOME, TxType.EXPENSE), "تسويات" to setOf(TxType.SETTLEMENT), "تحويلات" to setOf(TxType.TRANSFER_IN, TxType.TRANSFER_OUT, TxType.CASH_TRANSFER_IN, TxType.CASH_TRANSFER_OUT))
+    val kinds = listOf("الكل" to emptySet<TxType>(), "مبيعات" to setOf(TxType.SALE_CASH, TxType.SALE_CREDIT), "مديونية" to setOf(TxType.OWED_TO_HIM, TxType.OWED_BY_HIM), "استلمنا/دفعنا" to setOf(TxType.RECEIPT, TxType.PAYMENT),
+        "إيراد/مصروف" to setOf(TxType.INCOME, TxType.EXPENSE), "تصفية حساب" to setOf(TxType.SETTLEMENT), "تحويلات" to setOf(TxType.TRANSFER_IN, TxType.TRANSFER_OUT, TxType.CASH_TRANSFER_IN, TxType.CASH_TRANSFER_OUT))
     val shown = remember(rows, q, cur, kind) { Reports.sort(Reports.filter(rows, Filter(query = q, currency = cur, types = kind)), SortKey.DATE) }
 
     Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
