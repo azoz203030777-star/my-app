@@ -10,10 +10,10 @@ object Seeder {
         ref.insertCurrency(CurrencyEntity("YER", "ريال يمني", "ر.ي", 0, isDefault = true))
         ref.insertCurrency(CurrencyEntity("USD", "دولار أمريكي", "$", 2))
         ref.insertCurrency(CurrencyEntity("SAR", "ريال سعودي", "ر.س", 2))
-        listOf("مشترك", "موزع كروت", "وكيل", "موظف", "فني", "مورد", "صاحب محل", "حساب شخصي", "حساب شركة", "حساب آخر")
+        listOf("عميل آجل", "عميل نقدي", "دين قديم", "مشترك", "موزع كروت", "وكيل", "موظف", "فني", "مورد", "صاحب محل", "حساب شخصي", "حساب شركة", "حساب آخر")
             .forEach { ref.insertAccountType(AccountTypeEntity(name = it)) }
-        val income = listOf("بيع كروت", "اشتراكات الإنترنت", "تحصيل ديون", "إيرادات أخرى")
-        val expense = listOf("إيجار", "كهرباء", "إنترنت", "صيانة", "معدات", "رواتب", "أجور فنيين", "نقل", "مشتريات", "مصروفات تشغيل", "مصروفات أخرى")
+        val income = listOf("إيرادات أخرى")
+        val expense = listOf("فاتورة يمن نت", "رواتب العمال", "الكهرباء والمولدات", "الصيانة", "مصروفات أخرى")
         income.forEachIndexed { i, n -> ref.insertCategory(CategoryEntity(uuid = "cat-income-$i", name = n, kind = "income")) }
         expense.forEachIndexed { i, n -> ref.insertCategory(CategoryEntity(uuid = "cat-expense-$i", name = n, kind = "expense")) }
         ref.insertCashBox(CashBoxEntity(uuid = "cashbox-main", name = "الصندوق الرئيسي", createdAt = now))

@@ -22,7 +22,7 @@ data class PostRequest(
     val details: String? = null,
     val notes: String? = null,
     val receiptPath: String? = null,
-    /** موافقة المستخدم على تسجيل عملية تسبق تسوية الحساب كقيد تصحيحي بتاريخ اليوم. */
+    /** موافقة المستخدم على تسجيل عملية تسبق تصفية الحساب كقيد تصحيحي بتاريخ اليوم. */
     val confirmBackdate: Boolean = false,
     /** يُستخدم داخليًا في التصحيح لحفظ تاريخ حدوث الأصل. */
     val actualOccurredAt: Long? = null,
@@ -67,7 +67,7 @@ class LedgerRepository(private val db: AppDatabase, private val now: () -> Long 
         return when (val plan = Corrections.planDate(r.occurredAt, latest, now())) {
             is Corrections.DatePlan.Direct -> buildEntry(r).copy(actualOccurredAt = r.actualOccurredAt)
             is Corrections.DatePlan.Adjusted -> {
-                if (!r.confirmBackdate) throw LedgerException("تاريخ العملية أقدم من آخر تصفية")
+                if (!r.confirmBackdate) throw BackdatedException(r.occurredAt, plan.settlementAt)
                 buildEntry(r.copy(
                     occurredAt = plan.effectiveAt,
                     notes = Corrections.adjustedNote(r.notes, fmtDay(plan.actualAt)),
@@ -119,7 +119,7 @@ class LedgerRepository(private val db: AppDatabase, private val now: () -> Long 
             val e = LedgerEntryEntity(
                 uuid = uuid, type = TxType.SETTLEMENT.code, accountId = accountId, currencyCode = currency,
                 amountMinor = LedgerRules.settlementAmount(before), accountDelta = eff.accountDelta,
-                cashDelta = eff.cashDelta, occurredAt = at, details = details ?: "تسوية حساب (الرصيد قبل: $before)",
+                cashDelta = eff.cashDelta, occurredAt = at, details = details ?: "تصفية حساب (الرصيد قبل: $before)",
                 createdAt = t, updatedAt = t,
             )
             val id = ledger.insert(e)
@@ -216,7 +216,7 @@ class LedgerRepository(private val db: AppDatabase, private val now: () -> Long 
     suspend fun lockOf(e: LedgerEntryEntity): Corrections.Lock {
         val after = if (e.accountId != null)
             ledger.settlementsAfter(e.accountId, e.currencyCode, e.occurredAt, e.id) else 0
-        // نمرّر قائمة بموضع وهمي لاحق إن وُجدت تسوية لاحقة (الاستعلام قام بالمقارنة)
+        // نمرّر قائمة بموضع وهمي لاحق إن وُجدت تصفية حساب لاحقة (الاستعلام قام بالمقارنة)
         val positions = if (after > 0) listOf(Corrections.Pos(Long.MAX_VALUE, Long.MAX_VALUE)) else emptyList()
         return Corrections.lockOf(
             TxType.fromCode(e.type), e.reversalOfUuid != null, ledger.reversalCount(e.uuid) > 0,
@@ -243,7 +243,7 @@ class LedgerRepository(private val db: AppDatabase, private val now: () -> Long 
         if (lock != Corrections.Lock.OPEN && lock != Corrections.Lock.IS_TRANSFER)
             throw LedgerException(lockMessage(lock))
         if (e.transferGroupId != null && ledger.transferLegs(e.transferGroupId).any { lockOf(it) != Corrections.Lock.IS_TRANSFER })
-            throw LedgerException("لا يمكن حذف هذا التحويل لوجود تسوية لاحقة، استخدم العكس")
+            throw LedgerException("لا يمكن حذف هذا التحويل لوجود تصفية حساب لاحقة، استخدم العكس")
         val targets = e.transferGroupId?.let { ledger.transferLegs(it) } ?: listOf(e)
         val t = now()
         for (x in targets) {
@@ -313,8 +313,8 @@ class LedgerRepository(private val db: AppDatabase, private val now: () -> Long 
     }
 
     private fun lockMessage(l: Corrections.Lock) = when (l) {
-        Corrections.Lock.SETTLED_AFTER -> "العملية قبل تسوية لاحقة، لا تُعدَّل. استخدم «عكس وتصحيح»."
-        Corrections.Lock.IS_SETTLEMENT -> "قيد التسوية لا يُعدَّل. يمكن عكسه فقط."
+        Corrections.Lock.SETTLED_AFTER -> "العملية قبل تصفية حساب لاحقة، لا تُعدَّل. استخدم «عكس وتصحيح»."
+        Corrections.Lock.IS_SETTLEMENT -> "قيد تصفية الحساب لا يُعدَّل. يمكن عكسه فقط."
         Corrections.Lock.IS_REVERSAL -> "هذا قيد عكسي ولا يُعدَّل."
         Corrections.Lock.ALREADY_REVERSED -> "تم عكس هذه العملية مسبقًا."
         Corrections.Lock.IS_TRANSFER -> "تعديل التحويل يتم بعكسه وإنشاء تحويل جديد."
@@ -327,10 +327,10 @@ class LedgerRepository(private val db: AppDatabase, private val now: () -> Long 
             TxType.TRANSFER_OUT, TxType.TRANSFER_IN -> throw LedgerException("استخدم transfer()")
             else -> {}
         }
-        val needsAccount = r.type in setOf(TxType.OWED_TO_HIM, TxType.OWED_BY_HIM, TxType.RECEIPT, TxType.PAYMENT)
+        val needsAccount = r.type in setOf(TxType.OWED_TO_HIM, TxType.OWED_BY_HIM, TxType.RECEIPT, TxType.PAYMENT, TxType.SALE_CREDIT)
         if (needsAccount && r.accountId == null) throw LedgerException("اختر الحساب")
         val cashRelevant = r.type in setOf(
-            TxType.RECEIPT, TxType.PAYMENT, TxType.INCOME, TxType.EXPENSE,
+            TxType.RECEIPT, TxType.PAYMENT, TxType.INCOME, TxType.EXPENSE, TxType.SALE_CASH,
             TxType.CASH_TRANSFER_IN, TxType.CASH_TRANSFER_OUT, TxType.OPENING_CASH, TxType.CASH_DEPOSIT, TxType.CASH_WITHDRAW,
         )
         if (cashRelevant && r.cashBoxId == null) throw LedgerException("اختر الصندوق")
